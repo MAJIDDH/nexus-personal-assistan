@@ -12,5 +12,3 @@ async page=>{
  await page.getByRole('button',{name:'تقویم',exact:true}).click();await page.getByText('برای دیدن موعد وظایف خود وارد شوید.',{exact:false}).waitFor();await page.getByRole('button',{name:'بستن',exact:true}).click();
  }await page.emulateMedia({reducedMotion:'reduce'});return {passed:true,widths:[1440,390],writes:0};
 }
-
-

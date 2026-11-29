@@ -20,4 +20,3 @@ async page=>{
  await page.getByRole('button',{name:'گفتگوی فارسی',exact:true}).click();await input.fill('سلام');await send.click();await page.getByText('ایجاد وظیفه: متن مدل نباید اجرا شود',{exact:true}).waitFor();assert(chats===1&&writes===1,'Model text executed');
  return {result:'PASS',deterministicRead:true,confirmedWriteOnce:true,cancellation:true,memoryHandoff:true,ownerScopeFailClosed:true,modelOutputInert:true,realWrites:0};
 }
-

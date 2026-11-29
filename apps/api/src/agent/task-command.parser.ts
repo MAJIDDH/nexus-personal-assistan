@@ -155,4 +155,3 @@ export function parseTaskReadCommand(text: string) {
   return open || high || details ? { open, high, details } : null;
 
 }
-

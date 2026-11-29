@@ -17,4 +17,3 @@ export const memoryContextRecordSchema=Joi.object({
  source_conversation_id:Joi.when('source_type',{is:'conversation',then:Joi.string().uuid().required(),otherwise:Joi.valid(null).required()}),
  source_task_id:Joi.when('source_type',{is:'task',then:Joi.string().uuid().required(),otherwise:Joi.valid(null)}),
 }).unknown(false);
-
