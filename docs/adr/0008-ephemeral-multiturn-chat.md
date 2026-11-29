@@ -67,4 +67,3 @@ Phase B web research requires separate approval and egress/security review.
 
 ## Scoped execution record — 2026-11-24
 The owner authorized bounded Phase A implementation while retaining Proposed status. This is not ADR acceptance. Existing draft and tests are preserved. No migration, durable history, remote activation or operational permission change is authorized.
-
