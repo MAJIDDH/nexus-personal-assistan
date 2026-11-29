@@ -1,214 +1,80 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from 'react';
 
-type Pt = [number, number];
-interface Fiber { pts: Pt[]; w: number; hue: number; light: number }
+export type AssistantState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'executing' | 'error';
+export const STATE_LABELS: Record<AssistantState, string> = {
+  idle: 'نکسوس آماده است', listening: 'آمادهٔ دریافت متن', thinking: 'در حال فکر کردن',
+  speaking: 'در حال نمایش پاسخ', executing: 'در حال اجرای فرمان تأییدشده', error: 'ارتباط نیاز به بررسی دارد',
+};
 
-function mulberry32(a: number) {
-  return () => {
-    a |= 0; a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-// Palette: cyan / turquoise / electric-blue with rare violet-magenta accents
-function pickHue(r: () => number) {
-  const v = r();
-  if (v < 0.07) return 290 + r() * 30;
-  if (v < 0.25) return 210 + r() * 15;
-  return 178 + r() * 22;
-}
-
-function generate(w: number, h: number) {
-  const r = mulberry32(11);
-  const portrait = h > w;
-  const s = Math.min(w, h) * (portrait ? 1.05 : 1);
-  // Compact, asymmetric sculpture biased left of centre (clears the right panel)
-  const cx = w * (portrait ? 0.55 : 0.42), cy = h * 0.47;
-  const sx = portrait ? 1.15 : 1.45, sy = portrait ? 1.65 : 0.95;
-  // A few soma-like hubs; main axon trunks radiate unevenly from them
-  const hubs = [
-    { x: -0.1, y: -0.02, trunks: 7 },
-    { x: 0.13, y: 0.05, trunks: 6 },
-    { x: -0.02, y: -0.14, trunks: 4 },
-    { x: -0.24, y: 0.1, trunks: 4 },
-    { x: 0.27, y: -0.08, trunks: 3 },
-  ].map((c) => ({ ...c, x: cx + c.x * s * sx, y: cy + c.y * s * sy }));
-  const clusters = hubs.map((c) => ({ x: c.x, y: c.y, rx: s * 0.22 * sx, ry: s * 0.2 * sy }));
-  const bound = { x: cx, y: cy, rx: s * 0.4 * sx, ry: s * 0.3 * sy };
-
-  const fibers: Fiber[] = [];
-  const synapses: { x: number; y: number; r: number; hue: number }[] = [];
-  const gauss = () => (r() + r() + r() - 1.5) / 1.5;
-  const unit = s / 800;
-
-  const grow = (x: number, y: number, a: number, wd: number, life: number, depth: number, hue: number) => {
-    const pts: Pt[] = [[x, y]];
-    let curv = (r() - 0.5) * 0.03;
-    const step = (3 + r() * 1.5) * Math.max(0.6, unit);
-    for (let i = 0; i < life; i++) {
-      curv += (r() - 0.5) * 0.014;
-      curv *= 0.93;
-      a += curv;
-      // soft envelope keeps the sculpture compact
-      const dx = (x - bound.x) / bound.rx, dy = (y - bound.y) / bound.ry;
-      const d = Math.hypot(dx, dy);
-      // irregular lobed envelope: fibers taper off at the edge instead of curling back
-      const ang = Math.atan2(dy, dx);
-      const lim = 0.85 + 0.22 * Math.sin(3 * ang + 1.3) + 0.14 * Math.sin(5 * ang + 0.4);
-      if (d > lim) break;
-      if (d > lim * 0.8) {
-        let diff = Math.atan2(bound.y - y, bound.x - x) - a;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        a += diff * 0.012;
-      }
-      x += Math.cos(a) * step; y += Math.sin(a) * step;
-      pts.push([x, y]);
-      const bp = depth === 0 ? 0.08 : depth === 1 ? 0.06 : 0.04;
-      if (depth < 3 && i > 6 && r() < bp) {
-        const side = r() < 0.5 ? -1 : 1;
-        if (r() < 0.35) synapses.push({ x, y, r: (0.7 + r() * 1.1) * (depth === 0 ? 1.3 : 1), hue });
-        grow(x, y, a + side * (0.3 + r() * 0.6), wd * (0.45 + r() * 0.15), (life - i) * (0.4 + r() * 0.35), depth + 1, r() < 0.05 ? pickHue(r) : hue);
-      }
-    }
-    synapses.push({ x, y, r: 0.6 + r() * 0.6, hue });
-    fibers.push({ pts, w: wd, hue, light: (hue > 280 ? 40 : 50) + r() * 16 + (depth === 0 ? 6 : 0) });
-  };
-
-  for (const c of hubs) {
-    const base = r() * Math.PI * 2;
-    for (let i = 0; i < c.trunks; i++) {
-      const a = base + (i / c.trunks) * Math.PI * 2 + (r() - 0.5) * 0.9;
-      const hue = r() < 0.06 ? 295 + r() * 20 : 180 + r() * 30;
-      grow(c.x + gauss() * 6, c.y + gauss() * 6, a, 1.1 + r() * r() * 1.6, 38 + r() * 55, 0, hue);
-    }
-    synapses.push({ x: c.x, y: c.y, r: 1.8, hue: 190 });
-  }
-  // A handful of faint free wisps for depth
-  for (let i = 0; i < 16; i++) {
-    const c = hubs[Math.floor(r() * hubs.length)]!;
-    grow(c.x + gauss() * bound.rx * 0.5, c.y + gauss() * bound.ry * 0.5, r() * Math.PI * 2, 0.35 + r() * 0.3, 40 + r() * 60, 2, pickHue(r));
-  }
-  const dust = Array.from({ length: 140 }, () => ({
-    x: bound.x + gauss() * bound.rx * 1.3, y: bound.y + gauss() * bound.ry * 1.4, r: r() * 0.7 + 0.2, p: r() * Math.PI * 2, hue: pickHue(r),
-  }));
-  return { fibers, synapses, dust, clusters };
-}
-
-function strokeFiber(ctx: CanvasRenderingContext2D, pts: Pt[]) {
-  ctx.beginPath();
-  ctx.moveTo(pts[0]![0], pts[0]![1]);
-  for (let i = 1; i < pts.length - 1; i++) {
-    const mx = (pts[i]![0] + pts[i + 1]![0]) / 2, my = (pts[i]![1] + pts[i + 1]![1]) / 2;
-    ctx.quadraticCurveTo(pts[i]![0], pts[i]![1], mx, my);
-  }
-  ctx.stroke();
-}
-
-export function NeuralField({ className }: { className?: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-
+export function NexusRobot({ state = 'idle', onEngage }: { state?: AssistantState; onEngage: () => void }) {
+  const id = useId().replace(/:/g, '');
+  const root = useRef<HTMLDivElement>(null);
+  const [paused, setPaused] = useState(false);
+  const [reduced, setReduced] = useState(false);
   useEffect(() => {
-    const canvas = ref.current!;
-    const ctx = canvas.getContext("2d")!;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let raf = 0, data: ReturnType<typeof generate>, stat: HTMLCanvasElement, W = 0, H = 0;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let pulses: { f: number; t: number; v: number }[] = [];
-
-    const build = () => {
-      const rect = canvas.getBoundingClientRect();
-      W = rect.width; H = rect.height;
-      canvas.width = W * dpr; canvas.height = H * dpr;
-      data = generate(W, H);
-      stat = document.createElement("canvas");
-      stat.width = W * dpr; stat.height = H * dpr;
-      const s = stat.getContext("2d")!;
-      s.scale(dpr, dpr);
-      // faint asymmetric haze
-      for (const c of data.clusters) {
-        const g = s.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.rx * 1.3);
-        g.addColorStop(0, "hsla(195,90%,40%,0.035)");
-        g.addColorStop(1, "hsla(220,80%,20%,0)");
-        s.fillStyle = g;
-        s.fillRect(0, 0, W, H);
-      }
-      s.globalCompositeOperation = "lighter";
-      s.lineCap = "round";
-      for (const f of data.fibers) {
-        s.strokeStyle = `hsla(${f.hue},95%,${f.light}%,0.05)`;
-        s.lineWidth = f.w * 3.2;
-        strokeFiber(s, f.pts);
-      }
-      for (const f of data.fibers) {
-        s.strokeStyle = `hsla(${f.hue},95%,${f.light}%,${0.32 + Math.min(f.w, 2.5) * 0.18})`;
-        s.lineWidth = f.w * 0.75;
-        strokeFiber(s, f.pts);
-      }
-      for (const n of data.synapses) {
-        const g = s.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.r * 3);
-        g.addColorStop(0, `hsla(${n.hue},100%,82%,0.6)`);
-        g.addColorStop(1, `hsla(${n.hue},100%,60%,0)`);
-        s.fillStyle = g;
-        s.fillRect(n.x - n.r * 3, n.y - n.r * 3, n.r * 6, n.r * 8);
-      }
-      const long = data.fibers.map((f, i) => ({ i, l: f.pts.length })).filter((x) => x.l > 30);
-      pulses = Array.from({ length: reduce ? 0 : 18 }, () => {
-        const f = long[Math.floor(Math.random() * long.length)]!.i;
-        return { f, t: Math.random() * data.fibers[f]!.pts.length, v: 0.4 + Math.random() * 0.9 };
-      });
-      draw(0);
-    };
-
-    const draw = (time: number) => {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(stat, 0, 0);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.globalCompositeOperation = "lighter";
-      for (const d of data.dust) {
-        const a = reduce ? 0.5 : 0.08 + 0.18 * Math.sin(time * 0.0012 + d.p);
-        ctx.fillStyle = `hsla(${d.hue},100%,80%,${a})`;
-        ctx.fillRect(d.x, d.y, d.r, d.r);
-      }
-      ctx.lineCap = "round";
-      for (const p of pulses) {
-        const pts = data.fibers[p.f]!.pts;
-        p.t += p.v * 0.6;
-        if (p.t >= pts.length) {
-          p.f = Math.floor(Math.random() * data.fibers.length);
-          p.t = 0;
-          continue;
-        }
-        const i = Math.floor(p.t), tail = Math.max(0, i - 14);
-        const hue = data.fibers[p.f]!.hue;
-        ctx.beginPath();
-        ctx.moveTo(pts[tail]![0], pts[tail]![1]);
-        for (let k = tail + 1; k <= i; k++) ctx.lineTo(pts[k]![0], pts[k]![1]);
-        const g = ctx.createLinearGradient(pts[tail]![0], pts[tail]![1], pts[i]![0], pts[i]![1]);
-        g.addColorStop(0, `hsla(${hue},100%,70%,0)`);
-        g.addColorStop(1, `hsla(${hue},100%,85%,0.55)`);
-        ctx.strokeStyle = g;
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
-        ctx.fillStyle = `hsla(${hue},100%,90%,0.6)`;
-        ctx.fillRect(pts[i]![0] - 1, pts[i]![1] - 1, 2, 2);
-      }
-      ctx.globalCompositeOperation = "source-over";
-      if (!reduce) raf = requestAnimationFrame(draw);
-    };
-
-    build();
-    let to: ReturnType<typeof setTimeout>;
-    const ro = new ResizeObserver(() => {
-      clearTimeout(to);
-      to = setTimeout(() => { cancelAnimationFrame(raf); build(); }, 150);
-    });
-    ro.observe(canvas);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(to); };
+    let visible = true;
+    const media = matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => { setPaused(!visible || document.hidden); setReduced(media.matches); };
+    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); });
+    if (root.current) observer.observe(root.current);
+    document.addEventListener('visibilitychange', update); media.addEventListener('change', update); update();
+    return () => { observer.disconnect(); document.removeEventListener('visibilitychange', update); media.removeEventListener('change', update); };
   }, []);
-
-  return <canvas ref={ref} aria-hidden="true" className={className} />;
+  return <div ref={root} className="neural-presence robot-presence" data-neural-state={state} data-paused={paused} data-motion={reduced ? 'reduced' : 'full'}>
+    <button type="button" className="core-engage" aria-label="ارتباط با نکسوس" onClick={onEngage}>
+      <svg viewBox="0 0 440 520" data-core-renderer="svg-robot" aria-hidden="true">
+        <defs>
+          <linearGradient id={`${id}-silver`} x1="0" y1="0" x2=".8" y2="1"><stop stopColor="#fff"/><stop offset=".25" stopColor="#b9c9ea"/><stop offset=".48" stopColor="#f0f8ff"/><stop offset=".76" stopColor="#6c8db7"/><stop offset="1" stopColor="#c3e7ff"/></linearGradient>
+          <linearGradient id={`${id}-side`}><stop stopColor="#243d60"/><stop offset=".4" stopColor="#bed5f5"/><stop offset=".68" stopColor="#f1faff"/><stop offset="1" stopColor="#29496d"/></linearGradient>
+          <linearGradient id={`${id}-body`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#f4fbff"/><stop offset=".32" stopColor="#b5cce9"/><stop offset=".66" stopColor="#5c82aa"/><stop offset="1" stopColor="#e7f8ff"/></linearGradient>
+          <linearGradient id={`${id}-glass`} x1="0" y1="0" x2=".6" y2="1"><stop stopColor="#22344c"/><stop offset=".3" stopColor="#030b17"/><stop offset=".8" stopColor="#06121f"/><stop offset="1" stopColor="#1d4962"/></linearGradient>
+          <linearGradient id={`${id}-shine`} x1="0" y1="0" x2="0" y2="1"><stop stopColor="#e8f6ff" stopOpacity=".38"/><stop offset="1" stopColor="#d9f7ff" stopOpacity="0"/></linearGradient>
+          <radialGradient id={`${id}-halo`}><stop stopColor="#31b7ff" stopOpacity=".3"/><stop offset="1" stopColor="#008bff" stopOpacity="0"/></radialGradient>
+          <radialGradient id={`${id}-platform`}><stop stopColor="#c7ffff"/><stop offset=".15" stopColor="#33d4ff" stopOpacity=".75"/><stop offset=".55" stopColor="#0378d4" stopOpacity=".2"/><stop offset="1" stopColor="#0287ce" stopOpacity="0"/></radialGradient>
+          <filter id={`${id}-led`} x="-60%" y="-70%" width="220%" height="240%"><feGaussianBlur stdDeviation="3"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <ellipse cx="220" cy="260" rx="193" ry="214" fill={`url(#${id}-halo)`}/>
+        <g className="hologram-platform">
+          <ellipse cx="220" cy="467" rx="210" ry="40" fill={`url(#${id}-platform)`}/>
+          {[196,166,139,112,85].map((r,i)=><ellipse key={r} cx="220" cy="467" rx={r} ry={r*.19} fill="none" stroke={i%2?'#168fee':'#52d3ff'} strokeWidth={i===3?2:.8} opacity={.25+i*.12}/>)}
+          <ellipse cx="220" cy="467" rx="155" ry="29" fill="none" stroke="#32bbff" strokeWidth="3" strokeDasharray="13 28" className="platform-dashes"/>
+          <ellipse cx="220" cy="467" rx="72" ry="12" fill="#32caff" opacity=".12"/><ellipse cx="220" cy="468" rx="46" ry="6" fill="#74ecff" opacity=".5"/>
+          <path d="M194 425L207 466H233L246 425" fill={`url(#${id}-shine)`} opacity=".5"/>
+        </g>
+        <g className="robot-float">
+          <g className="robot-head">
+            <ellipse cx="220" cy="88" rx="51" ry="14" fill="#395479" stroke="#c9e6ff" strokeWidth="4"/>
+            <path d="M208 77L220 58L232 77M220 58V45" fill="none" stroke="#499fdb" strokeWidth="1.3"/>
+            <circle cx="220" cy="45" r="4" fill="#95f7ff" filter={`url(#${id}-led)`}/>
+            <rect x="85" y="159" width="27" height="91" rx="14" fill={`url(#${id}-side)`} stroke="#7bcaff" strokeWidth="2"/>
+            <rect x="328" y="159" width="27" height="91" rx="14" fill={`url(#${id}-side)`} stroke="#7bcaff" strokeWidth="2"/>
+            <path d="M220 78C147 78 98 126 96 198C93 269 127 302 220 302C313 302 347 269 344 198C342 126 293 78 220 78Z" fill={`url(#${id}-silver)`} stroke="#b3dfff" strokeWidth="2"/>
+            <path d="M116 168C130 118 169 96 207 92M258 99C291 113 314 133 326 166" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="5" strokeLinecap="round"/>
+            <path d="M220 130C193 130 181 119 153 136C126 153 114 179 116 219C118 267 145 284 220 284C295 284 322 267 324 219C326 179 314 153 287 136C259 119 247 130 220 130Z" fill="#17335a" stroke="#3ea5fa" strokeWidth="4"/>
+            <path d="M220 136C190 135 181 126 155 142C132 156 123 182 124 218C125 258 148 276 220 276C292 276 315 258 316 218C317 182 308 156 285 142C259 126 250 135 220 136Z" fill={`url(#${id}-glass)`} stroke="#6ad5ff" strokeOpacity=".7" strokeWidth="1.5"/>
+            <path d="M141 170C157 143 185 140 220 146C252 141 279 142 296 166C253 154 207 181 145 198Z" fill={`url(#${id}-shine)`} opacity=".44"/>
+            <g className="robot-eyes" fill="none" stroke="#7cffff" strokeWidth="8" strokeLinecap="round" filter={`url(#${id}-led)`}>
+              <path className="eye-left" d="M159 218C162 193 184 190 192 215"/><path className="eye-right" d="M247 215C255 190 277 193 280 218"/>
+            </g>
+            <path className="robot-mouth" d="M207 246Q220 253 233 246" fill="none" stroke="#54dfff" strokeWidth="2.5" strokeLinecap="round" opacity=".6"/>
+            <path d="M125 266C149 289 293 292 315 265" fill="none" stroke="#7be7ff" strokeWidth="2" opacity=".75"/>
+          </g>
+          <g className="robot-body">
+            <ellipse cx="220" cy="305" rx="58" ry="12" fill="#17314d" stroke="#6dcaff"/>
+            <path d="M139 323C119 325 118 362 137 392L151 402L161 345Z" fill={`url(#${id}-side)`} stroke="#75bbeb" strokeWidth="1.5"/>
+            <path d="M301 323C321 325 322 362 303 392L289 402L279 345Z" fill={`url(#${id}-side)`} stroke="#75bbeb" strokeWidth="1.5"/>
+            <path d="M142 339L151 382M298 339L289 382" stroke="#163a5e" strokeWidth="7" strokeLinecap="round"/>
+            <path d="M162 307C177 300 263 300 278 307C293 317 282 380 263 407C249 431 191 431 177 407C158 380 147 317 162 307Z" fill={`url(#${id}-body)`} stroke="#c1e9ff" strokeWidth="2"/>
+            <path d="M161 315L180 358L193 392Q220 406 247 392L260 358L279 315" fill="none" stroke="#71d8ff" strokeWidth="2.5" filter={`url(#${id}-led)`}/>
+            <path d="M184 318Q220 303 256 318L246 344Q220 364 194 344Z" fill="#153250" stroke="#8ec6ed" strokeWidth="1.5"/>
+            <path className="chest-emblem" d="M208 341V321L231 341V321" stroke="#92ffff" strokeWidth="4" fill="none" strokeLinejoin="round" filter={`url(#${id}-led)`}/>
+            <path d="M180 326L187 343M260 326L253 343" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity=".6"/>
+            <path d="M201 406Q220 398 239 406L236 418Q220 426 204 418Z" fill="#b7ebff" stroke="#387ba4"/>
+            <path className="robot-thruster" d="M206 428L220 456L234 428" fill={`url(#${id}-shine)`} stroke="#6eeaff" strokeWidth="1"/>
+          </g>
+        </g>
+      </svg>
+    </button>
+    <p className="core-state" role="status"><span/>{STATE_LABELS[state]}</p>
+  </div>;
 }
