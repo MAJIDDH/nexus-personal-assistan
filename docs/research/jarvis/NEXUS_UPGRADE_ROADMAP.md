@@ -1,6 +1,8 @@
-# Proposed upgrade roadmap
+# Superseded upgrade roadmap — historical audit record
 
-2026-11-29. Research only; no feature implementation or ADR acceptance is authorized. No JARVIS copying without a compatible grant. Preserve robot, seven agent definitions, existing approvals, PostgreSQL, NestJS and n8n.
+The owner changed the product direction on 2026-11-29: the original licensed JARVIS HUD should become NEXUS Desktop. The earlier requirement to preserve the robot UI is superseded. The current executable-development proposal is [NEXUS Desktop roadmap](NEXUS_DESKTOP_ROADMAP.md), with [architecture](NEXUS_DESKTOP_ARCHITECTURE.md), mandatory P0 security/CI, a license gate, and preservation of the secondary web client. No implementation or ADR acceptance is authorized by these documents.
+
+The table below is retained only as historical evidence from the earlier audit, not as the current UI instruction. Seven agent definitions, backend security, PostgreSQL, NestJS and n8n remain protected. No JARVIS copying is allowed before compatible permission.
 
 | Priority | Goal / probable files | Architecture/dependencies | Risk, complexity, resources | Acceptance/tests | Rollback |
 |---|---|---|---|---|---|
