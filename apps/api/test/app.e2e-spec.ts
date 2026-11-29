@@ -1,3 +1,5 @@
+import {MemoryAccessGuard} from '../src/memory/memory-access';
+const owner='11111111-1111-4111-8111-111111111111';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -25,6 +27,7 @@ describe('NEXUS API (e2e)', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     })
+      .overrideGuard(MemoryAccessGuard).useValue({canActivate:(ctx:any)=>{ctx.switchToHttp().getRequest().memoryOwner=owner;return true}})
       .overrideProvider(DatabaseService)
       .useValue(database)
       .overrideProvider(ContentIdeasService)
@@ -102,7 +105,7 @@ describe('NEXUS API (e2e)', () => {
     const fixture = [{ id: '1', entity_type: 'task', action: 'created' }];
     audit.list.mockResolvedValue(fixture);
     return request(app.getHttpServer()).get('/api/audit-events?entity_type=task&limit=20')
-      .expect(200).expect(fixture).then(() => expect(audit.list).toHaveBeenCalledWith('task', undefined, 20));
+      .expect(200).expect(fixture).then(() => expect(audit.list).toHaveBeenCalledWith('task', undefined, 20,owner));
   });
 
   it('/api/audit-events (GET) rejects invalid limits and entity types', async () => {
@@ -114,7 +117,7 @@ describe('NEXUS API (e2e)', () => {
     const fixture = [{ id: 'fb-1', rating: 'useful', note: 'Good' }];
     feedback.list.mockResolvedValue(fixture);
     return request(app.getHttpServer()).get('/api/feedback?limit=15')
-      .expect(200).expect(fixture).then(() => expect(feedback.list).toHaveBeenCalledWith(undefined, 15));
+      .expect(200).expect(fixture).then(() => expect(feedback.list).toHaveBeenCalledWith(undefined, 15,owner));
   });
 
   it('/api/feedback (POST) validates and records user feedback', async () => {
@@ -122,7 +125,7 @@ describe('NEXUS API (e2e)', () => {
     const fixture = { id: 'fb-2', task_id: taskId, rating: 'useful', note: 'Helpful', created_at: '2026-10-20T10:00:00.000Z' };
     feedback.create.mockResolvedValue(fixture);
     await request(app.getHttpServer()).post('/api/feedback').send({ task_id: taskId, rating: 'useful', note: 'Helpful' }).expect(201).expect(fixture);
-    expect(feedback.create).toHaveBeenCalledWith({ task_id: taskId, rating: 'useful', note: 'Helpful' });
+    expect(feedback.create).toHaveBeenCalledWith({ task_id: taskId, rating: 'useful', note: 'Helpful' },owner);
     await request(app.getHttpServer()).post('/api/feedback').send({ task_id: taskId, rating: 'publish' }).expect(400);
     await request(app.getHttpServer()).post('/api/feedback').send({ task_id: taskId, rating: 'useful', admin: true }).expect(400);
   });
@@ -132,7 +135,7 @@ describe('NEXUS API (e2e)', () => {
     tasks.list.mockResolvedValue(fixture);
     return request(app.getHttpServer()).get('/api/tasks?project=golddyousefi&status=open')
       .expect(200).expect(fixture).then(() => {
-        expect(tasks.list).toHaveBeenCalledWith('golddyousefi', 'open');
+        expect(tasks.list).toHaveBeenCalledWith('golddyousefi', 'open',owner);
       });
   });
 
@@ -144,7 +147,7 @@ describe('NEXUS API (e2e)', () => {
       .then(() => expect(tasks.create).toHaveBeenCalledWith({
         title: 'Prepare content', description: '', project_key: 'personal',
         importance: 3, urgency: 3, due_at: null,
-      }));
+      },owner,undefined));
   });
 
   it('/api/tasks (POST) rejects unsupported fields and invalid priority', async () => {
@@ -158,12 +161,12 @@ describe('NEXUS API (e2e)', () => {
     tasks.transition.mockResolvedValue(fixture);
     return request(app.getHttpServer()).post(`/api/tasks/${id}/status`)
       .send({ status: 'in_progress' }).expect(201).expect(fixture)
-      .then(() => expect(tasks.transition).toHaveBeenCalledWith(id, 'in_progress'));
+      .then(() => expect(tasks.transition).toHaveBeenCalledWith(id, 'in_progress',owner,undefined));
   });
 
   it('/api/tasks (GET) passes filters to the task service for validation', () => {
     return request(app.getHttpServer()).get('/api/tasks?status=publish').expect(200).then(() => {
-      expect(tasks.list).toHaveBeenCalledWith(undefined, 'publish');
+      expect(tasks.list).toHaveBeenCalledWith(undefined, 'publish',owner);
     });
   });
 
@@ -204,7 +207,7 @@ describe('NEXUS API (e2e)', () => {
           title: 'Choose your style',
           concept: 'Show three synthetic necklace concepts and ask viewers to choose.',
           objective: 'grow_followers',
-        });
+        },owner);
       });
   });
 
@@ -223,7 +226,7 @@ describe('NEXUS API (e2e)', () => {
       .expect(201)
       .expect(fixture)
       .then(() => {
-        expect(ideas.submitForReview).toHaveBeenCalledWith(id);
+        expect(ideas.submitForReview).toHaveBeenCalledWith(id,owner);
       });
   });
 
@@ -252,7 +255,7 @@ describe('NEXUS API (e2e)', () => {
         expect(ideas.updateDraft).toHaveBeenCalledWith(id, {
           title: 'Updated title',
           objective: 'educate',
-        });
+        },owner);
       });
   });
 

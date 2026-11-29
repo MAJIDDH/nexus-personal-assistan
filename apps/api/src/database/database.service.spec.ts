@@ -1,8 +1,12 @@
 const mockQuery = jest.fn();
+const mockClientQuery = jest.fn();
+const mockRelease = jest.fn();
+const mockConnect = jest.fn().mockResolvedValue({query:mockClientQuery,release:mockRelease});
 const mockEnd = jest.fn().mockResolvedValue(undefined);
 const mockPool = jest.fn().mockImplementation(() => ({
   query: mockQuery,
   end: mockEnd,
+  connect: mockConnect,
 }));
 
 jest.mock('pg', () => ({
@@ -20,6 +24,7 @@ describe('DatabaseService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockQuery.mockReset();
+    mockClientQuery.mockReset().mockResolvedValue({rows:[],rowCount:0});
     mockEnd.mockReset().mockResolvedValue(undefined);
     mockPool.mockClear();
     service = new DatabaseService({
@@ -63,6 +68,18 @@ describe('DatabaseService', () => {
   it('reports unhealthy without leaking driver errors', async () => {
     mockQuery.mockRejectedValue(new Error('private connection detail'));
     await expect(service.ping()).resolves.toBe(false);
+  });
+
+  it('commits and releases an atomic write', async () => {
+    await expect(service.transaction(async client => {await client.query('SYNTHETIC WRITE');return 42})).resolves.toBe(42);
+    expect(mockClientQuery.mock.calls.map(call=>call[0])).toEqual(['BEGIN','SYNTHETIC WRITE','COMMIT']);
+    expect(mockRelease).toHaveBeenCalledTimes(1);
+  });
+  it('rolls back approval and audit on failed writes and releases the client', async () => {
+    const failure=new Error('synthetic failure');
+    await expect(service.transaction(async()=>{throw failure})).rejects.toBe(failure);
+    expect(mockClientQuery.mock.calls.map(call=>call[0])).toEqual(['BEGIN','ROLLBACK']);
+    expect(mockRelease).toHaveBeenCalledTimes(1);
   });
 
   it('closes the pool on application shutdown', async () => {

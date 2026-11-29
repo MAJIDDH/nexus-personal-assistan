@@ -1,9 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { ModelProvider, ModelRequest } from './model-provider';
 
-export type MockModelRequest = {
-  task: string;
-  input: string;
-};
+export type MockModelRequest = ModelRequest;
 
 export type MockModelResponse = {
   provider: 'mock';
@@ -12,7 +10,8 @@ export type MockModelResponse = {
 };
 
 @Injectable()
-export class MockModelProvider {
+export class MockModelProvider implements ModelProvider {
+  readonly kind = 'mock' as const;
   async complete(request: MockModelRequest): Promise<MockModelResponse> {
     return {
       provider: 'mock',

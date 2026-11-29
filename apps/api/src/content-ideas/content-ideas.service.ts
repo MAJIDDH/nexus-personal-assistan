@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import {taskOwner} from '../tasks/tasks.service';
 import { DatabaseService } from '../database/database.service';
 
 export const CONTENT_OBJECTIVES = [
@@ -32,34 +33,37 @@ export type UpdateContentIdea = Partial<CreateContentIdea>;
 export class ContentIdeasService {
   constructor(private readonly database: DatabaseService) {}
 
-  async list(): Promise<ContentIdea[]> {
+  async list(owner?:string): Promise<ContentIdea[]> {
+    taskOwner(owner);
     const result = await this.database.query<ContentIdea>(
       `SELECT id, title, concept, objective, status, created_at, updated_at
-       FROM content_ideas
+       FROM content_ideas WHERE owner_id=$2
        ORDER BY created_at DESC, id DESC
        LIMIT $1`,
-      [100],
+      [100,owner],
     );
     return result.rows;
   }
 
-  async create(input: CreateContentIdea): Promise<ContentIdea> {
+  async create(input: CreateContentIdea,owner?:string): Promise<ContentIdea> {
+    taskOwner(owner);
     const result = await this.database.query<ContentIdea>(
-      `INSERT INTO content_ideas (title, concept, objective)
-       VALUES ($1, $2, $3)
+      `INSERT INTO content_ideas (title, concept, objective, owner_id)
+       VALUES ($1, $2, $3, $4)
        RETURNING id, title, concept, objective, status, created_at, updated_at`,
-      [input.title.trim(), input.concept.trim(), input.objective],
+      [input.title.trim(), input.concept.trim(), input.objective,owner],
     );
     return result.rows[0];
   }
 
-  async submitForReview(id: string): Promise<ContentIdea> {
+  async submitForReview(id: string,owner?:string): Promise<ContentIdea> {
+    taskOwner(owner);
     const result = await this.database.query<ContentIdea>(
       `UPDATE content_ideas
        SET status = 'in_review', updated_at = now()
-       WHERE id = $1 AND status = 'draft'
+       WHERE id = $1 AND status = 'draft' AND owner_id = $2
        RETURNING id, title, concept, objective, status, created_at, updated_at`,
-      [id],
+      [id,owner],
     );
 
     if (!result.rows[0]) {
@@ -68,16 +72,17 @@ export class ContentIdeasService {
     return result.rows[0];
   }
 
-  async updateDraft(id: string, input: UpdateContentIdea): Promise<ContentIdea> {
+  async updateDraft(id: string, input: UpdateContentIdea,owner?:string): Promise<ContentIdea> {
+    taskOwner(owner);
     const result = await this.database.query<ContentIdea>(
       `UPDATE content_ideas
        SET title = COALESCE($2, title),
            concept = COALESCE($3, concept),
            objective = COALESCE($4, objective),
            updated_at = now()
-       WHERE id = $1 AND status = 'draft'
+       WHERE id = $1 AND status = 'draft' AND owner_id = $5
        RETURNING id, title, concept, objective, status, created_at, updated_at`,
-      [id, input.title ?? null, input.concept ?? null, input.objective ?? null],
+      [id, input.title ?? null, input.concept ?? null, input.objective ?? null,owner],
     );
 
     if (!result.rows[0]) {

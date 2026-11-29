@@ -1,3 +1,5 @@
+import {MemoryAccessGuard,MemoryRequest} from '../memory/memory-access';
+import {Req,UseGuards} from '@nestjs/common';
 import {
   BadRequestException,
   Body,
@@ -69,29 +71,31 @@ function parseFields(
 }
 
 @Controller('content-ideas')
+@UseGuards(MemoryAccessGuard)
 export class ContentIdeasController {
   constructor(private readonly contentIdeas: ContentIdeasService) {}
 
   @Get()
-  list() {
-    return this.contentIdeas.list();
+  list(@Req() r:MemoryRequest) {
+    return this.contentIdeas.list(r.memoryOwner);
   }
 
   @Post()
-  create(@Body() body: unknown) {
-    return this.contentIdeas.create(parseFields(body, false) as CreateContentIdea);
+  create(@Req() r:MemoryRequest,@Body() body: unknown) {
+    return this.contentIdeas.create(parseFields(body, false) as CreateContentIdea,r.memoryOwner);
   }
 
   @Post(':id/submit-for-review')
-  submitForReview(@Param('id', new ParseUUIDPipe()) id: string) {
-    return this.contentIdeas.submitForReview(id);
+  submitForReview(@Req() r:MemoryRequest,@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.contentIdeas.submitForReview(id,r.memoryOwner);
   }
 
   @Patch(':id')
   updateDraft(
+    @Req() r:MemoryRequest,
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() body: unknown,
   ) {
-    return this.contentIdeas.updateDraft(id, parseFields(body, true) as UpdateContentIdea);
+    return this.contentIdeas.updateDraft(id, parseFields(body, true) as UpdateContentIdea,r.memoryOwner);
   }
 }
