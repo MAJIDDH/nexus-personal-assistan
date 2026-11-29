@@ -1,0 +1,7 @@
+{
+  "name": "@nexus/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {"build": "tauri build --no-bundle -- --locked", "test": "cargo test --manifest-path adapter/Cargo.toml", "tauri": "tauri"},
+  "devDependencies": {"@tauri-apps/cli": "^2.0.0"}
+}

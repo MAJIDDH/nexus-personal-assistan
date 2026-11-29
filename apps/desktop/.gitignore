@@ -1,0 +1,5 @@
+node_modules/
+target/
+src-tauri/target/
+adapter/target/
+src-tauri/gen/
