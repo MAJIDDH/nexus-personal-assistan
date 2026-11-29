@@ -1,0 +1,2 @@
+import {UnconfiguredAccountingConnector} from './accounting-connector';
+describe('read-only accounting boundary',()=>{it.each(['ounce','pejvak'] as const)('fails closed for %s without transport',async system=>{const connector=new UnconfiguredAccountingConnector(system);expect(connector.mode).toBe('read-only');expect(await connector.readInventory({ownerId:'synthetic',approvalId:'synthetic'},{})).toEqual({status:'not_configured',system});expect('write' in connector).toBe(false);expect('execute' in connector).toBe(false);});});

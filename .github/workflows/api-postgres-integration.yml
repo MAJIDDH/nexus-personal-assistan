@@ -52,7 +52,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Apply database migrations
         run: npm run migrate
       - name: Verify migrations are repeatable
@@ -65,7 +65,9 @@ jobs:
             const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
             try {
               const migrations = await pool.query('SELECT version FROM schema_migrations ORDER BY version');
-              if (migrations.rows.length !== 5) throw new Error('Expected exactly five migrations to be recorded');
+              const fs = require('node:fs');
+              const expected = fs.readdirSync('src/database/migrations').filter(f => /^\d{3}_[a-z0-9_]+\.sql$/.test(f)).sort().map(f => f.slice(0,-4));
+              if (JSON.stringify(migrations.rows.map(r => r.version)) !== JSON.stringify(expected)) throw new Error('Recorded migrations differ from source manifest');
               const title = 'CI synthetic idea ' + Date.now();
               const inserted = await pool.query(
                 'INSERT INTO content_ideas (title, concept, objective) VALUES ($1, $2, $3) RETURNING title, status',
@@ -111,3 +113,6 @@ jobs:
             process.exitCode = 1;
           });
           NODE
+
+      - name: Verify P0 ownership and legacy migration preservation in isolated PostgreSQL
+        run: node node_modules/ts-node/dist/bin.js test/p0-postgres.integration.ts

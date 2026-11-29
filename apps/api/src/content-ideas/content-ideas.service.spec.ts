@@ -1,3 +1,4 @@
+const owner='11111111-1111-4111-8111-111111111111';
 import { DatabaseService } from '../database/database.service';
 import { ContentIdeasService } from './content-ideas.service';
 
@@ -24,10 +25,10 @@ describe('ContentIdeasService', () => {
     }];
     query.mockResolvedValue({ rows, rowCount: 1 });
 
-    await expect(service.list()).resolves.toEqual(rows);
+    await expect(service.list(owner)).resolves.toEqual(rows);
     expect(query).toHaveBeenCalledWith(
       expect.stringContaining('ORDER BY created_at DESC, id DESC'),
-      [100],
+      [100,owner],
     );
     expect(query.mock.calls[0][0]).toContain('LIMIT $1');
   });
@@ -48,11 +49,11 @@ describe('ContentIdeasService', () => {
       title: ' Choose a style ',
       concept: ' Compare three synthetic concepts. ',
       objective: 'grow_followers',
-    })).resolves.toEqual(row);
+    },owner)).resolves.toEqual(row);
 
     expect(query).toHaveBeenCalledWith(
-      expect.stringContaining('VALUES ($1, $2, $3)'),
-      ['Choose a style', 'Compare three synthetic concepts.', 'grow_followers'],
+      expect.stringContaining('VALUES ($1, $2, $3, $4)'),
+      ['Choose a style', 'Compare three synthetic concepts.', 'grow_followers',owner],
     );
   });
 
@@ -68,16 +69,16 @@ describe('ContentIdeasService', () => {
     };
     query.mockResolvedValue({ rows: [row], rowCount: 1 });
 
-    await expect(service.submitForReview(row.id)).resolves.toEqual(row);
+    await expect(service.submitForReview(row.id,owner)).resolves.toEqual(row);
     expect(query.mock.calls[0][0]).toContain("SET status = 'in_review'");
     expect(query.mock.calls[0][0]).toContain("WHERE id = $1 AND status = 'draft'");
-    expect(query.mock.calls[0][1]).toEqual([row.id]);
+    expect(query.mock.calls[0][1]).toEqual([row.id,owner]);
   });
 
   it('does not submit missing or non-draft ideas for review', async () => {
     query.mockResolvedValue({ rows: [], rowCount: 0 });
     await expect(service.submitForReview(
-      '00000000-0000-4000-8000-000000000006',
+      '00000000-0000-4000-8000-000000000006',owner,
     )).rejects.toThrow('Draft content idea not found.');
   });
 
@@ -97,7 +98,7 @@ describe('ContentIdeasService', () => {
       title: 'Updated title',
       concept: 'Updated synthetic concept',
       objective: 'educate',
-    })).resolves.toEqual(row);
+    },owner)).resolves.toEqual(row);
 
     expect(query.mock.calls[0][0]).toContain("WHERE id = $1 AND status = 'draft'");
     expect(query.mock.calls[0][0]).toContain('updated_at = now()');
@@ -105,7 +106,7 @@ describe('ContentIdeasService', () => {
       row.id,
       'Updated title',
       'Updated synthetic concept',
-      'educate',
+      'educate',owner,
     ]);
   });
 
@@ -113,7 +114,7 @@ describe('ContentIdeasService', () => {
     query.mockResolvedValue({ rows: [], rowCount: 0 });
     await expect(service.updateDraft(
       '00000000-0000-4000-8000-000000000004',
-      { title: 'Attempted change' },
+      { title: 'Attempted change' },owner,
     )).rejects.toThrow('Draft content idea not found.');
   });
 });
