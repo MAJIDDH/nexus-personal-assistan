@@ -1,1 +1,1 @@
-{"identifier":"main","description":"Only fixture status and own-window controls","windows":["main"],"permissions":["allow-check-backend","allow-window-action"]}
+{"identifier":"main","description":"Only fixture status and own-window controls","windows":["main"],"permissions":["allow-check-backend","allow-window-action","allow-hud-open","allow-hud-request"]}

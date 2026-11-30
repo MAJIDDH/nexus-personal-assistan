@@ -26,6 +26,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
+      - run: node --test test/hud.test.mjs test/boundary.test.mjs
+      - run: node scripts/check-hud-boundary.cjs
       - run: cargo test --locked --manifest-path adapter/Cargo.toml
       - run: cargo build --locked --manifest-path adapter/Cargo.toml --example probe
       - run: node scripts/verify-transport.cjs

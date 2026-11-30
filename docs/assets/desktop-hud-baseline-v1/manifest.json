@@ -1,0 +1,27 @@
+{
+  "baseline": "NEXUS Desktop HUD Baseline v1.0",
+  "captured_on": "2026-11-30",
+  "source": "actual native Windows client area",
+  "data": "synthetic fixture only",
+  "renderer": "independent NEXUS-owned implementation",
+  "images": [
+    {
+      "file": "compact.png",
+      "sha256": "9eb6f70810fce9ca25ec98a9f8e83e9683e8eb309cd7564f2a1b07e0c09eb638",
+      "width": 1127,
+      "height": 786
+    },
+    {
+      "file": "home.png",
+      "sha256": "638a44c12d740afafa3500232c4416b4deba29b5ee25074f38eddd6a5e581546",
+      "width": 1475,
+      "height": 825
+    },
+    {
+      "file": "tasks.png",
+      "sha256": "61664350aac5d00ebceb49beec09634a5db041b4a494271f7ee19f03ce4876a6",
+      "width": 1475,
+      "height": 825
+    }
+  ]
+}

@@ -55,3 +55,5 @@ Create an ADR for decisions that are cross-cutting, expensive to reverse, securi
 - [ADR 0007 — Local n8n workflow automation](0007-local-n8n-automation.md): accepted n8n as a loopback-only, local automation experiment with synthetic data and no active external workflows.
 
 ADRs 0001–0007 are **Accepted within their documented scopes**. ADR 0007 permits only a local n8n experiment; it does not authorize paid services, server purchase, real-data storage, external integrations, public webhooks, consequential workflows, or production deployment.
+
+- [ADR 0011 — NEXUS Desktop HUD Baseline v1.0](0011-nexus-desktop-hud-baseline-v1.md): Accepted by the owner on 2026-11-30; independent official design, no unlicensed JARVIS assets, redesign outside current scope. This does not change ADR 0009/0010 status.

@@ -1,0 +1,5 @@
+const{spawn,execFile}=require('node:child_process'),{promisify}=require('node:util'),path=require('node:path'),os=require('node:os');const{createFixture}=require('./fixture.cjs');
+(async()=>{const fixture=await createFixture();let child,closed;try{child=spawn(path.resolve(__dirname,'../src-tauri/target/release/nexus-desktop.exe'),[],{env:{...process.env,...fixture.env,NEXUS_DESKTOP_HUD:'1'},stdio:'ignore'});closed=new Promise(r=>child.once('close',r));child.once('error',()=>{});
+ const dir=path.join(process.env.LOCALAPPDATA,'NEXUS-audit-backups/hud-visual-20261130');
+ const {stdout}=await promisify(execFile)('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',path.resolve(__dirname,'verify-hud-window.ps1'),'-DesktopProcessId',String(child.pid),'-OutputDir',dir],{timeout:90000});console.log(stdout.trim());
+ }finally{if(child&&!child.killed){child.kill();await closed;}await fixture.cleanup();}})().catch(error=>{console.error(String(error.stderr||error.message).slice(-1500));console.error('HUD real-window test FAIL; inspect owned QA diagnostics only');process.exitCode=1;});
