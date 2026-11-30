@@ -8,7 +8,8 @@ const api=path.resolve(__dirname,'../../api');
 const apiRequire=require('node:module').createRequire(path.join(api,'package.json'));
 const {Pool}=apiRequire('pg');
 const docker=args=>execFileSync('docker',args,{encoding:'utf8',stdio:'pipe'}).trim();
-async function createFixture(){
+async function createFixture(options={}){
+ if(options.model!==undefined&&!['mock','local'].includes(options.model))throw Error('invalid synthetic fixture model');
  const tag=randomUUID().replaceAll('-',''),name='nexus-desktop-'+tag,network=name+'-net',volume=name+'-data',label='nexus.desktop-fixture';
  const password=randomBytes(32).toString('hex'),token=randomBytes(32).toString('hex'),owner=randomUUID();
  let container='',net=false,vol=false,pool,app,port,stage='docker';
@@ -33,7 +34,7 @@ async function createFixture(){
   }
   stage='seed';const task=(await pool.query("INSERT INTO tasks(title) VALUES($1) RETURNING id",['وظیفه مصنوعی Desktop Foundation'])).rows[0];await pool.query('INSERT INTO task_ownership(task_id,owner_id) VALUES($1,$2)',[task.id,owner]);
   const foreign=(await pool.query("INSERT INTO tasks(title) VALUES($1) RETURNING id",['وظیفه مصنوعی مالک دیگر'])).rows[0];await pool.query('INSERT INTO task_ownership(task_id,owner_id) VALUES($1,$2)',[foreign.id,randomUUID()]);
-  Object.assign(process.env,{NODE_ENV:'test',AI_PROVIDER:'mock',AI_MODEL:'mock/default',DATABASE_URL:connectionString,MEMORY_ACCESS_KEYS_JSON:JSON.stringify({[owner]:createHash('sha256').update(token).digest('hex')})});
+  Object.assign(process.env,{NODE_ENV:'test',AI_PROVIDER:options.model==='local'?'local':'mock',AI_MODEL:options.model==='local'?'ollama/qwen3:1.7b':'mock/default',DATABASE_URL:connectionString,MEMORY_ACCESS_KEYS_JSON:JSON.stringify({[owner]:createHash('sha256').update(token).digest('hex')})});
   stage='nest-load';assert.equal(require('node:fs').existsSync(path.join(api,'.env')),false);process.chdir(api);apiRequire('reflect-metadata');
   const {NestFactory}=apiRequire('@nestjs/core');const {AppModule}=require(path.join(api,'dist/app.module.js'));
   async function start(){stage='nest-start';

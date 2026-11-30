@@ -1,10 +1,22 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+use nexus_desktop_adapter::hud::{HudHost, HudRequest, HudResponse, HudSession};
 use nexus_desktop_adapter::{BackendStatus, FixtureConfig};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
     Manager,
 };
+#[tauri::command]
+fn hud_open(host: tauri::State<'_, HudHost>) -> HudSession {
+    host.open()
+}
+#[tauri::command]
+async fn hud_request(
+    host: tauri::State<'_, HudHost>,
+    request: HudRequest,
+) -> Result<HudResponse, &'static str> {
+    host.request(request).await
+}
 struct State {
     config: Option<FixtureConfig>,
     busy: std::sync::atomic::AtomicBool,
@@ -24,19 +36,39 @@ fn window_action(window: tauri::WebviewWindow, action: &str) -> Result<(), &'sta
     match action {
         "minimize" => window.minimize(),
         "hide" => window.hide(),
+        "drag" => window.start_dragging(),
+        "fullscreen" => window
+            .is_fullscreen()
+            .and_then(|value| window.set_fullscreen(!value)),
         _ => return Err("unsupported"),
     }
     .map_err(|_| "window unavailable")
 }
 fn main() {
     tauri::Builder::default()
+        .manage(HudHost::new(FixtureConfig::from_env()))
         .manage(State {
             config: FixtureConfig::from_env(),
             busy: std::sync::atomic::AtomicBool::new(false),
         })
-        .invoke_handler(tauri::generate_handler![check_backend, window_action])
+        .invoke_handler(tauri::generate_handler![
+            check_backend,
+            window_action,
+            hud_open,
+            hud_request
+        ])
         .setup(|app| {
-            let config = app.config().app.windows[0].clone();
+            let mut config = app.config().app.windows[0].clone();
+            if std::env::var("NEXUS_DESKTOP_HUD").ok().as_deref() == Some("1") {
+                config.url = tauri::WebviewUrl::App("hud/index.html".into());
+                config.title = "NEXUS · Intelligent Core".into();
+                config.width = 1180.0;
+                config.height = 660.0;
+                config.decorations = false;
+                config.center = true;
+                config.min_width = Some(900.0);
+                config.min_height = Some(620.0);
+            }
             tauri::WebviewWindowBuilder::from_config(app, &config)?
                 .on_navigation(|url| {
                     url.scheme() == "tauri"

@@ -1,14 +1,14 @@
 # NEXUS Desktop Foundation
 
-این پوسته رابط جایگزین JARVIS نیست. هیچ سورس، Asset یا کد اجرایی JARVIS وارد نشده است؛ اتصال HUD تا دریافت مجوز متوقف می‌ماند. نسخه وب حذف نشده است.
+ظاهر مستقل فعلی با تأیید مالک، **NEXUS Desktop HUD Baseline v1.0** است. هیچ سورس یا دارایی فاقد مجوز JARVIS استفاده نشده است؛ نسخه وب حفظ شده است. [مستند رسمی و تصاویر](../../docs/NEXUS_DESKTOP_HUD_BASELINE_V1.md) و [ADR 0011](../../docs/adr/0011-nexus-desktop-hud-baseline-v1.md) مرجع هستند. طراحی مجدد فعلاً خارج از دامنه است.
 
 ## مرز امنیتی
 
 - Tauri 2/WebView2؛ UI ایستا و محلی، CSP محدود، منع navigation خارجی.
-- IPC فقط `check_backend` و `window_action` در پنجره main؛ بدون plugin مربوط به shell، filesystem، microphone، system control یا autostart.
-- Adapter فقط GET سلامت و فهرست وظایف را می‌فرستد. URL، header، کلید و عملیات دلخواه از renderer پذیرفته نمی‌شود.
+- IPC فقط `check_backend`، `window_action`، `hud_open` و `hud_request` در پنجره main؛ بدون plugin مربوط به shell، filesystem، microphone، system control یا autostart.
+- Adapter مسیرهای ثابت سلامت، فهرست وظایف، Planner خواندنی و گفتگوی متنی را پشتیبانی می‌کند؛ عملیات نوشتنی HUD ندارد. URL، header، کلید و عملیات دلخواه از renderer پذیرفته نمی‌شود.
 - حالت پیش‌فرض disconnected است. فقط launcher آزمایشی، loopback با پورت بالا و کلید تصادفی مصنوعی را در environment فرزند قرار می‌دهد.
-- پیش از ارسال Bearer مصنوعی، proof مبتنی بر HMAC و nonce با Backend fixture بررسی می‌شود؛ redirect/proxy خاموش، سقف پاسخ 64 KiB و deadline سه ثانیه است.
+- پیش از ارسال Bearer مصنوعی، proof مبتنی بر HMAC و nonce با Backend fixture بررسی می‌شود؛ redirect/proxy خاموش، سقف پاسخ 64 KiB و deadline خواندن وظایف/Planner سه ثانیه و گفتگو ۳۵ ثانیه است.
 - این اتصال مخصوص محیط مصنوعی است؛ اتصال به حساب/دیتابیس اصلی عمداً پیاده‌سازی نشده است.
 
 ## ساخت و آزمون
@@ -32,6 +32,10 @@ node scripts/run-isolated.cjs
 
 خروجی ساخت بدون installer: `src-tauri/target/release/nexus-desktop.exe`. فایل EXE بدون environment آزمایشی فقط disconnected نشان می‌دهد. Startup خودکار فعال نیست. گزینه‌های Show/Hide/Quit در Tray فقط پنجره همین برنامه را کنترل می‌کنند.
 
-## دامنه تأیید
+## دامنه تأیید Foundation (سابقه مرحله قبل)
 
 تست transport شامل readiness نامعتبر، proof نادرست، redirect، پاسخ حجیم، JSON خراب و timeout است. آزمون ایزوله از Adapter واقعی Rust و NestJS واقعی استفاده می‌کند و قطع/بازیابی Backend را می‌سنجد. تست‌های موفق Adapter به معنای تأیید تعاملات واقعی Tray، رندر WebView یا عملکرد HUD آینده نیستند. اندازه‌گیری همین پوسته ساده قابل تعمیم به JARVIS نیست.
+
+## اجرای Baseline فعلی
+
+برای HUD مستقل: `node apps/desktop/scripts/run-hud.cjs` از ریشه مخزن. وابستگی‌ها و اجرای ایزوله در مستند Baseline آمده‌اند. بدون فلگ HUD رابط Foundation قبلی باز می‌شود؛ توسعه و آزمون‌های وب دست‌نخورده‌اند.

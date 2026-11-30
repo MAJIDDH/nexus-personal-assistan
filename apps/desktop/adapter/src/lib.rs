@@ -103,11 +103,13 @@ async fn bounded_json(response: reqwest::Response) -> Result<serde_json::Value, 
     }
     serde_json::from_slice(&bytes).map_err(|_| ())
 }
-pub async fn check_backend(config: Option<&FixtureConfig>) -> BackendStatus {
-    let Some(config) = config else {
-        return BackendStatus::offline("محیط آزمایشی ایزوله متصل نشده است.");
-    };
-    let result = tokio::time::timeout(Duration::from_secs(3), async {
+pub(crate) async fn fixture_request(
+    config: &FixtureConfig,
+    path: &str,
+    body: Option<serde_json::Value>,
+    seconds: u64,
+) -> Result<serde_json::Value, &'static str> {
+    tokio::time::timeout(Duration::from_secs(seconds), async {
         let client = reqwest::Client::builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
@@ -147,26 +149,33 @@ pub async fn check_backend(config: Option<&FixtureConfig>) -> BackendStatus {
         {
             return Err(());
         }
-        let tasks = bounded_json(
-            client
-                .get(config.base.join("api/tasks").map_err(|_| ())?)
+        let url = config.base.join(path).map_err(|_| ())?;
+        let request = if let Some(body) = body {
+            client.post(url).json(&body)
+        } else {
+            client.get(url)
+        };
+        bounded_json(
+            request
                 .bearer_auth(&config.token)
                 .send()
                 .await
                 .map_err(|_| ())?,
         )
-        .await?;
-        let tasks = tasks.as_array().ok_or(())?;
-        if tasks.len() > 200 {
-            return Err(());
-        }
-        Ok(tasks.len())
+        .await
     })
-    .await;
-    match result {
-        Ok(Ok(count)) => BackendStatus {
+    .await
+    .map_err(|_| "timeout")?
+    .map_err(|_| "unavailable")
+}
+pub async fn check_backend(config: Option<&FixtureConfig>) -> BackendStatus {
+    let Some(config) = config else {
+        return BackendStatus::offline("محیط آزمایشی ایزوله متصل نشده است.");
+    };
+    match fixture_request(config, "api/tasks", None, 3).await {
+        Ok(value) if value.as_array().is_some_and(|v| v.len() <= 200) => BackendStatus {
             connected: true,
-            task_count: count,
+            task_count: value.as_array().unwrap().len(),
             message: "اتصال فقط‌خواندنی به NEXUS آزمایشی برقرار است.",
         },
         _ => BackendStatus::offline(
@@ -209,3 +218,4 @@ mod tests {
         assert!(!verify_proof("nonce-one", TOKEN, "not a proof"));
     }
 }
+pub mod hud;

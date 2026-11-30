@@ -1,0 +1,8 @@
+const assert=require('node:assert/strict');const{promisify}=require('node:util');const{execFile}=require('node:child_process');const path=require('node:path');const{createFixture}=require('./fixture.cjs');
+(async()=>{const local=process.argv.includes('--local');const fixture=await createFixture({model:local?'local':'mock'});try{
+ const {stdout}=await promisify(execFile)(path.resolve(__dirname,'../adapter/target/debug/examples/hud_probe.exe'),local?[]:['--resets'],{env:{...process.env,...fixture.env},timeout:45000});const results=JSON.parse(stdout);console.log(JSON.stringify({outcomes:results.map(r=>({operation:r.request_id,outcome:r.outcome,status:r.data?.status,provider:r.data?.provider,reason:r.data?.reason}))}));
+ assert.equal(results[0].outcome,'ok');assert.deepEqual(results[0].data.map(x=>x.title),['وظیفه مصنوعی Desktop Foundation']);
+ assert.equal(results[1].outcome,'ok');assert.equal(results[1].data.kind,'read-result');assert.equal(results[1].data.timeZone,'Asia/Tehran');assert.ok(Array.isArray(results[1].data.sections));
+ assert.equal(results[2].outcome,local?'ok':'mock');if(local){assert.equal(results[2].data.provider,'local');assert.equal(typeof results[2].data.output,'string');}
+ if(!local){assert.equal(results.length,9);assert.ok(results.slice(3).every(r=>r.outcome==='mock'));}console.log(JSON.stringify({result:'PASS',checks:local?3:9,ownerIsolation:true,plannerSourcePreserved:true,chat:results[2].outcome,localOllama:local}));
+}finally{await fixture.cleanup();}})().catch(()=>{console.error('HUD API integration FAIL (sensitive diagnostics suppressed)');process.exitCode=1;});
